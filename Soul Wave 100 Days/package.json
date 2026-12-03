@@ -1,0 +1,11 @@
+{
+  "name": "soul-wave-100-days",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Gamified 100-day challenge tracker for Soul Wave",
+  "scripts": {
+    "dev": "node dev-server.js"
+  },
+  "engines": { "node": ">=20" }
+}
