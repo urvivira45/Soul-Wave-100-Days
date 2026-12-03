@@ -48,9 +48,18 @@ export const CONFIG = {
   // ---- Quest 1: KITS -------------------------------------------------------
   kits: {
     runs: [
-      { id: 'run1', name: 'Run 1', subtitle: 'Hoops only', start: '2026-12-03', end: '2026-12-29', goal: 200, stretch: 250, defaultBudget: 75000 },
+      { id: 'run1', name: 'Run 1', subtitle: 'Hoops only', start: '2026-12-03', end: '2026-12-29', goal: 200, stretch: 250, defaultBudget: 75000,
+        // Vidur's weekly ramp: cumulative sales by each date (the pace pin moves daily between them).
+        // Leave "ramp" out of a run to use a straight line to the goal instead.
+        ramp: [
+          { by: '2026-12-09', target: 20 },
+          { by: '2026-12-16', target: 70 },
+          { by: '2026-12-23', target: 155 },
+          { by: '2026-12-29', target: 200 },
+        ] },
       { id: 'run2', name: 'Run 2', subtitle: 'Hero: new Punch Needle kit (tote or toy)', start: '2027-01-02', end: '2027-01-21', goal: 200, stretch: 250, defaultBudget: null },
     ],
+    behindFromDay: 3, // don't show "Behind" before this day of a run
     totalGoal: 300,
     totalGoalLabel: 'unlocks GST & company registration',
     // CAC = spend / sales, all incl. GST
@@ -104,6 +113,16 @@ export const CONFIG = {
     targets: [{ from: '2026-12-07', target: 2 }],
   },
 
+  // ---- Bonus: REST DAYS ---------------------------------------------------
+  // One rest day a week. Each rule applies from its date onward (0 = Sunday, 1 = Monday … 6 = Saturday).
+  // Single days can also be added or removed in the app: edit mode → tap a day on the stitch path.
+  rest: {
+    rules: [
+      { from: '2026-12-01', weekday: 0 }, // December: Sundays
+      { from: '2027-01-01', weekday: 1 }, // From January: Mondays (first one Mon 4 Jan)
+    ],
+  },
+
   // ---- Milestones (starting list; editable in the app) --------------------
   milestones: [
     { id: 'm1',  title: 'Creator messages out, Wave 1 (35 creators)', date: '2026-12-04' },
@@ -125,7 +144,7 @@ export const CONFIG = {
     { id: 'm17', title: '300 total sales: GST & company registration', date: null },
     { id: 'm18', title: 'Cross stitch human account started',        date: null, note: 'only after both runs hit 200' },
     { id: 'm19', title: 'Cross stitch kit launch plan ready',        date: null },
-    { id: 'm20', title: 'Day 100 review', date: '2027-03-10', boss: true, note: 'final boss' },
+    { id: 'm20', title: 'Final boss: Day 100 showcase', date: '2027-03-10', boss: true },
   ],
 };
 
@@ -146,7 +165,8 @@ export function defaultData() {
     linkedin: { posts: {} },
     corporate: { messages: {}, bookings: 0 },
     blogs: { posts: {} },
-    rest: {},
+    rest: {},      // rest days collected: { 'YYYY-MM-DD': true }
+    restPlan: {},  // in-app changes to the rest schedule: { 'YYYY-MM-DD': true (add) | false (remove) }
     milestones: CONFIG.milestones.map((m) => ({ ...m, done: false, doneAt: null })),
   };
 }

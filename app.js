@@ -6,7 +6,7 @@
 import { CONFIG } from './config.js';
 import {
   todayLocal, addDays, diffDays, weekKey, fmtDate, challengeDays, challengeWeeks,
-  phaseFor, applyOps, summarize, normalize, restSundays, sundayOf,
+  phaseFor, applyOps, summarize, normalize, restDays, restDayOf, isRestDay, paceTarget,
 } from './lib/logic.js';
 import {
   v, logoHoop, button, flower, butterfly, milestoneHoop, punchNeedle, yarnBall, threadCone,
@@ -33,8 +33,19 @@ const PAL = ['pink', 'marigold', 'teal', 'lilac', 'sky', 'mint'];
 const palAt = (i) => PAL[(i * 7 + (i >> 2)) % PAL.length];
 // the challenge starts on a Tuesday, so the first week is shown as "1 Dec", not the Monday before
 const wkLabel = (w) => fmtDate(w < CONFIG.startDate ? CONFIG.startDate : w);
-const dayOfWeekIdx = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
 const dayName = (d) => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
+const wdShort = (d) => fmtDate(d, { weekday: 'short' });
+const bossTitle = () => S.data.milestones.find((m) => m.boss)?.title || 'Final boss: Day 100 showcase';
+/** In a day's sheet: is it a rest day, and (edit mode) a button to add or remove it. */
+function restTile(day) {
+  const plan = S.data.restPlan || {}, on = isRestDay(day, plan);
+  const changed = day in plan;
+  if (!on && !S.editing) return '';
+  return `<div class="tile"><b>💗 ${on ? 'Rest day' : 'Not a rest day'}${on && S.data.rest[day] ? ' · collected' : ''}</b>
+    ${S.editing ? `<span class="row" style="gap:6px;margin-top:6px">
+      <button type="button" class="btn small" data-rest-plan="${day}" data-on="${on ? '0' : '1'}">${on ? 'Remove rest day' : 'Make this a rest day'}</button>
+      ${changed ? `<button type="button" class="btn small ghost" data-rest-reset="${day}">Back to usual</button>` : ''}</span>` : ''}</div>`;
+}
 const icon = (svg, w = 30) => `<span class="icon" style="width:${w}px">${svg}</span>`;
 const svgIcon = (inner, vb = '-20 -20 40 40') => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
 
@@ -89,6 +100,10 @@ function countUp(el, from, to) {
 
 // ------------------------------------------------------------ today card ---
 function todayCard() {
+  const restD = restDayOf(today(), S.data.restPlan);
+  const restLine = restD
+    ? `<div class="weekfill">💗 Rest day · ${wdShort(restD)} ${fmtDate(restD)} <span class="dots">${S.data.rest[restD] ? '<span class="chip mint">collected</span>' : '<span class="chip">not yet</span>'}</span></div>`
+    : '<div class="weekfill">💗 Rest day <span class="dots"><span class="chip">none this week</span></span></div>';
   const t = today(), s = S.sum, d = S.data, wk = weekKey(t);
   const ph = phaseFor(t);
   const open = d.milestones.filter((m) => !m.done && m.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
@@ -100,9 +115,7 @@ function todayCard() {
   const live = s.runs.find((r) => r.state === 'live');
   let runLine = '';
   if (live) {
-    const left = live.total - live.elapsed + 1;
-    const need = Math.max(0, live.goal - live.sales);
-    runLine = `<div class="weekfill">🧶 ${live.name}: ${num(live.sales)} sold <span class="muted small" style="margin-left:auto">need ~${Math.ceil(need / Math.max(1, left))}/day</span></div>`;
+    runLine = `<div class="weekfill">🧶 ${live.name}: ${num(live.sales)} sold <span class="muted small" style="margin-left:auto">pin ${num(live.expected)} by tonight</span></div>`;
   }
   const humanStarted = t >= CONFIG.human.startsPosting;
   const corpStarted = t >= CONFIG.corporate.messagingStarts;
@@ -126,7 +139,7 @@ function todayCard() {
       <div class="mini"><h4>${icon(spool({ count: 2, target: 3, colors: ['pink', 'sky'] }), 16)} This week's spools</h4>
         <div class="weekfill">💼 LinkedIn <span class="muted small">${li?.count ?? 0}/${li?.target ?? 0}</span>${dots(li, 'sky')}</div>
         <div class="weekfill">✍️ SEO blogs <span class="muted small">${bl?.count ?? 0}/${bl?.target ?? 0}</span>${dots(bl, 'lilac')}</div>
-        <div class="weekfill">💗 Rest day · Sun ${fmtDate(sundayOf(t))} <span class="dots">${d.rest[sundayOf(t)] ? '<span class="chip mint">collected</span>' : '<span class="chip">not yet</span>'}</span></div>
+        ${restLine}
         ${humanStarted ? `<div class="weekfill">🌸 Human posts <span class="dots"><span class="chip teal">${num(d.human.posts[wk] || 0)} this week</span></span></div>` : ''}
         ${corpStarted ? `<div class="weekfill">📨 Corporate msgs today <span class="dots"><span class="chip sky">${num(d.corporate.messages[t] || 0)}</span></span></div>` : ''}
         ${runLine}
@@ -178,7 +191,7 @@ function pathCard() {
       <text x="${p.x}" y="${p.y + 6}">${i + 1}</text>
       ${day.endsWith('-01') ? `<text class="datelbl" x="${p.x}" y="${p.y + 50}">${fmtDate(day, { month: 'short' })} 1</text>` : ''}
     </g>`;
-    if (dayOfWeekIdx(day) === 0) {
+    if (isRestDay(day, d.restPlan)) {
       const on = !!d.rest[day];
       hoops += `<g data-stone="${day}" aria-hidden="true" transform="translate(${p.x - 25} ${p.y + 25}) scale(.42)">
         <path d="M0 18 C -14 9 -17 1 -14 -5 C -11 -11 -3 -10 0 -4 C 3 -10 11 -11 14 -5 C 17 1 14 9 0 18 Z" style="fill:${on ? 'var(--pink)' : 'var(--card)'};stroke:${on ? 'rgba(0,0,0,.12)' : 'var(--pink)'}" stroke-width="2.4" ${on ? '' : 'stroke-dasharray="4 3"'}/></g>`;
@@ -226,7 +239,7 @@ function pathCard() {
         <path class="track-stitch" d="${trackD(days.length)}"/>
         ${doneN > 1 ? `<path class="track-yarn" d="${trackD(doneN)}" stroke="url(#rb)"/><path class="track-yarn-hi" d="${trackD(doneN)}"/>` : ''}
         ${stones}${signs}${hoops}${deco}${flutter}
-        <g transform="translate(${last.x - 74} ${last.y + 58})">${flower(0, 0, 8, 'pink', 'marigold')}<text x="14" y="5" font-size="15" style="font-family:var(--font-h);fill:var(--muted)">Final boss: showcase day</text></g>
+        <g transform="translate(${Math.max(14, Math.min(BOARD.W - 230, last.x - 74))} ${last.y + 58})">${flower(0, 0, 8, 'pink', 'marigold')}<text x="14" y="5" font-size="15" style="font-family:var(--font-h);fill:var(--muted)">${esc(bossTitle())}</text></g>
       </svg>
     </div>
     <div class="legend">
@@ -289,7 +302,9 @@ function kitsCard() {
       ? `<span class="chip sky">Starts ${fmtDate(r.start)} · in ${diffDays(r.start, t)} day${diffDays(r.start, t) === 1 ? '' : 's'}</span>`
       : r.state === 'finished'
         ? `<span class="chip ${r.sales >= r.goal ? 'mint' : 'red'}">${r.sales >= r.stretch ? '⭐ Stretch hit!' : r.sales >= r.goal ? '🌈 Goal hit!' : 'Run ended'}</span>`
-        : `<span class="chip ${r.onPace ? 'mint' : 'marigold'}">${r.onPace ? '🦋 On pace' : `🐌 Behind by ${num(r.expected - r.sales)}`}</span>`;
+        : r.pace === 'on' ? '<span class="chip mint">🦋 On pace</span>'
+        : r.pace === 'warming' ? '<span class="chip sky">🌱 Warming up</span>'
+        : `<span class="chip marigold">🐌 Behind by ${num(r.expected - r.sales)}</span>`;
     const band = r.band
       ? `<span class="badge ${r.band.tone}">${r.band.emoji} ${r.band.label} · CAC ${inr(r.cac)}</span>`
       : `<span class="badge none">CAC shows after the first sale</span>`;
@@ -300,8 +315,9 @@ function kitsCard() {
         ${jarSVG(r, prev[r.id])}
         <div class="stats">
           <div class="stat"><span class="lbl">Sales</span><span class="big">${num(r.sales)}<span class="muted small"> / ${r.goal}</span></span></div>
-          <div><div class="pace" title="Yarn = sales, pin = where a straight path to ${r.goal} would be today"><div class="fill" style="width:${pct}%"></div>${r.state !== 'upcoming' ? `<div class="tick" style="left:calc(${tick}% - 6px)"></div>` : ''}</div>
-            <div class="small muted" style="font-weight:700;margin-top:4px">${r.state === 'upcoming' ? `Pace pin starts ${fmtDate(r.start)}` : `Day ${r.elapsed}/${r.total} · pace pin: ${num(r.expected)}`}</div></div>
+          <div><div class="pace" title="Yarn = sales, pin = ${r.ramp ? 'the weekly ramp target' : `where a straight path to ${r.goal} would be`} by the end of today"><div class="fill" style="width:${pct}%"></div>${r.state !== 'upcoming' ? `<div class="tick" style="left:calc(${tick}% - 6px)"></div>` : ''}</div>
+            <div class="small muted" style="font-weight:700;margin-top:4px">${r.state === 'upcoming' ? `Pace pin starts ${fmtDate(r.start)}` : `Day ${r.elapsed}/${r.total} · pace pin: ${num(r.expected)}`}</div>
+            ${r.ramp ? `<div class="small muted ramp">Weekly ramp: ${r.ramp.map((x) => `<span class="${t > x.by && r.sales >= x.target ? 'hit' : ''}">${x.target} by ${fmtDate(x.by)}</span>`).join(' · ')}</div>` : ''}</div>
           <div class="stat"><span class="lbl">Spend (incl. GST)</span><span style="font-weight:800;font-size:1.1rem">${inr(r.spend)}</span>
             <span class="small muted" style="font-weight:700">${r.budget != null && r.budget !== '' ? `Budget ${inr(r.budget)} · left ${inr(r.budgetLeft)}` : 'Budget: to be set'}</span></div>
           <div>${band}</div>
@@ -488,11 +504,11 @@ function blogsCard() {
   </section>`;
 }
 function restCard() {
-  const d = S.data, t = today(), thisSun = sundayOf(t);
+  const d = S.data, t = today(), thisRest = restDayOf(t, d.restPlan);
   return `<section class="card q-rest" aria-labelledby="reH">
-    <div class="card-head"><span class="quest-num qbtn" style="--c:var(--red)">♥</span><div class="grow"><h2 id="reH">Bonus: rest Sundays</h2>
-      <div class="quest-sub">Every Sunday is a rest day · a pincushion heart each · ${S.sum.restDays} collected · +${CONFIG.xp.restDay} XP each</div></div></div>
-    <div class="hearts">${restSundays().map((sun) => `<button type="button" class="heart ${d.rest[sun] ? 'on' : ''} ${sun === thisSun ? 'now' : ''}" data-rest="${sun}" aria-pressed="${!!d.rest[sun]}" aria-label="Rest day, Sunday ${fmtDate(sun)}">${pincushion(!!d.rest[sun])}<span>Sun</span>${fmtDate(sun)}</button>`).join('')}</div>
+    <div class="card-head"><span class="quest-num qbtn" style="--c:var(--red)">♥</span><div class="grow"><h2 id="reH">Bonus: rest days</h2>
+      <div class="quest-sub">Sundays in December, Mondays from January · a pincushion heart each · ${S.sum.restDays} collected · +${CONFIG.xp.restDay} XP each${S.editing ? ' · to move one, tap that day on the stitch path' : ''}</div></div></div>
+    <div class="hearts">${restDays(d.restPlan).map((day) => `<button type="button" class="heart ${d.rest[day] ? 'on' : ''} ${day === thisRest ? 'now' : ''}" data-rest="${day}" aria-pressed="${!!d.rest[day]}" aria-label="Rest day, ${dayName(day)}">${pincushion(!!d.rest[day])}<span>${wdShort(day)}</span>${fmtDate(day)}</button>`).join('')}</div>
   </section>`;
 }
 
@@ -762,7 +778,8 @@ function stoneSheet(day) {
   openSheet(`<h3>Day ${i + 1} · ${dayName(day)}</h3>
     <div class="row">${ph ? `<span class="chip ${ph.color}">Phase ${CONFIG.phases.indexOf(ph) + 1}: ${esc(ph.name)}</span>` : '<span class="chip sky">Between phases</span>'}
       <span class="chip">${day < t ? 'stitched ✓' : day === t ? 'today 🪡' : `in ${diffDays(day, t)} days`}</span></div>
-    ${run ? `<div class="tile"><b>🧶 ${esc(run.name)} running</b><span class="small muted" style="font-weight:700">Day ${diffDays(day, run.start) + 1} of ${run.total} · pace pin ${Math.round(run.goal * (diffDays(day, run.start) + 1) / run.total)} sales by end of day</span></div>` : ''}
+    ${run ? `<div class="tile"><b>🧶 ${esc(run.name)} running</b><span class="small muted" style="font-weight:700">Day ${diffDays(day, run.start) + 1} of ${run.total} · pace pin ${paceTarget(run, day)} sales by end of day</span></div>` : ''}
+    ${restTile(day)}
     ${slot ? `<div class="tile"><b>🪡 Workshop</b><span class="small muted" style="font-weight:700">${slot.headcount || 0} / ${CONFIG.workshops.seatsPerTable} seats · ${slot.status}</span></div>` : ''}
     ${ms.length ? `<div class="ms-list">${ms.map((m) => msRow(m, t)).join('')}</div>` : '<p class="muted" style="margin:0">No milestones on this day.</p>'}`);
 }
@@ -822,6 +839,13 @@ document.addEventListener('click', (e) => {
   if (ds.msDel) {
     const m = S.data.milestones.find((x) => x.id === ds.msDel);
     if (m && confirm(`Delete "${m.title}"?`)) send([{ op: 'milestone_delete', id: m.id }], e);
+    return;
+  }
+  if (ds.restPlan || ds.restReset) {
+    if (!S.editing) return;
+    const day = ds.restPlan || ds.restReset;
+    send([ds.restReset ? { op: 'unset', path: `restPlan.${day}` } : { op: 'set', path: `restPlan.${day}`, value: ds.on === '1' }], e);
+    setTimeout(() => stoneSheet(day), 0);
     return;
   }
   if (ds.rest) {
