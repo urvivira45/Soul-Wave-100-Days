@@ -48,9 +48,18 @@ export const CONFIG = {
   // ---- Quest 1: KITS -------------------------------------------------------
   kits: {
     runs: [
-      { id: 'run1', name: 'Run 1', subtitle: 'Hoops only', start: '2026-12-03', end: '2026-12-29', goal: 200, stretch: 250, defaultBudget: 75000 },
+      { id: 'run1', name: 'Run 1', subtitle: 'Hoops only', start: '2026-12-03', end: '2026-12-29', goal: 200, stretch: 250, defaultBudget: 75000,
+        // Vidur's weekly ramp: cumulative sales by each date (the pace pin moves daily between them).
+        // Leave "ramp" out of a run to use a straight line to the goal instead.
+        ramp: [
+          { by: '2026-12-09', target: 20 },
+          { by: '2026-12-16', target: 70 },
+          { by: '2026-12-23', target: 155 },
+          { by: '2026-12-29', target: 200 },
+        ] },
       { id: 'run2', name: 'Run 2', subtitle: 'Hero: new Punch Needle kit (tote or toy)', start: '2027-01-02', end: '2027-01-21', goal: 200, stretch: 250, defaultBudget: null },
     ],
+    behindFromDay: 3, // don't show "Behind" before this day of a run
     totalGoal: 300,
     totalGoalLabel: 'unlocks GST & company registration',
     // CAC = spend / sales, all incl. GST
@@ -93,8 +102,7 @@ export const CONFIG = {
   linkedin: {
     // weekly targets: the first entry whose week start is <= the week applies
     targets: [
-      { from: '2026-11-30', target: 1 },
-      { from: '2026-12-07', target: 3 },
+      { from: '2026-12-07', target: 3 }, // posting starts 7 Dec (1–6 Dec is system set-up)
     ],
   },
   corporate: { messagingStarts: '2026-12-14' },
@@ -104,28 +112,55 @@ export const CONFIG = {
     targets: [{ from: '2026-12-07', target: 2 }],
   },
 
-  // ---- Milestones (starting list; editable in the app) --------------------
+  // ---- Bonus: REST DAYS ---------------------------------------------------
+  // One rest day a week. Each rule applies from its date onward (0 = Sunday, 1 = Monday … 6 = Saturday).
+  // Single days can also be added or removed in the app: edit mode → tap a day on the stitch path.
+  rest: {
+    rules: [
+      { from: '2026-12-01', weekday: 0 }, // December: Sundays
+      { from: '2027-01-01', weekday: 1 }, // From January: Mondays (first one Mon 4 Jan)
+    ],
+  },
+
+  // ---- Weekly goals (milestones) -----------------------------------------
+  // Goals belong to a WEEK, not a day. The first block is 1–12 Dec; after that every
+  // week runs Monday–Saturday. A goal's "date" is the last day of its week (its deadline).
+  // Goals can be added, ticked, moved to another week or deleted in the app (edit mode).
+  goalWeeks: { first: { start: '2026-12-01', end: '2026-12-12' }, length: 6 },
   milestones: [
-    { id: 'm1',  title: 'Creator messages out, Wave 1 (35 creators)', date: '2026-12-04' },
-    { id: 'm2',  title: 'Jan & Feb workshop venues booked',          date: '2026-12-05' },
-    { id: 'm3',  title: 'LinkedIn system set up',                    date: '2026-12-06' },
-    { id: 'm4',  title: 'Creator kits shipped, Wave 1',              date: '2026-12-07' },
-    { id: 'm5',  title: 'Corporate workshop page live on website',   date: '2026-12-09', note: '48 hours after kits ship' },
-    { id: 'm6',  title: 'Personal brand strategy done',              date: '2026-12-13' },
-    { id: 'm7',  title: 'Corporate outreach started',                date: '2026-12-14' },
-    { id: 'm8',  title: 'Editor hired',                              date: '2026-12-15' },
-    { id: 'm9',  title: 'First personal brand batch recorded',       date: '2026-12-18' },
-    { id: 'm10', title: 'Jan workshop seats on sale',                date: '2026-12-20' },
-    { id: 'm11', title: 'Human account first post',                  date: '2026-12-21' },
-    { id: 'm12', title: 'Run 1 hits 200',                            date: '2026-12-29' },
-    { id: 'm13', title: 'New Punch Needle kit (tote or toy) ready for Run 2', date: '2027-01-01' },
-    { id: 'm14', title: 'Creator Wave 2 (35 creators) out for the new kit', date: '2027-01-07', note: 'early Jan' },
-    { id: 'm15', title: 'Run 2 hits 200',                            date: '2027-01-21' },
-    { id: 'm16', title: '5 workshop types live',                     date: '2027-01-31' },
-    { id: 'm17', title: '300 total sales: GST & company registration', date: null },
-    { id: 'm18', title: 'Cross stitch human account started',        date: null, note: 'only after both runs hit 200' },
-    { id: 'm19', title: 'Cross stitch kit launch plan ready',        date: null },
-    { id: 'm20', title: 'Day 100 review', date: '2027-03-10', boss: true, note: 'final boss' },
+    // Week 1 · 1–12 Dec
+    { id: 'w1a', title: 'Ads live & running',                       date: '2026-12-12' },
+    { id: 'w1b', title: 'Influencer messages out',                  date: '2026-12-12', note: 'by 7 Dec' },
+    { id: 'w1c', title: 'Influencer kits shipped',                  date: '2026-12-12', note: 'by 12 Dec' },
+    { id: 'w1d', title: 'Corporate workshop page live',             date: '2026-12-12' },
+    { id: 'w1e', title: 'LinkedIn system set up',                   date: '2026-12-12' },
+    { id: 'w1f', title: 'SEO / AEO / GEO system set up',            date: '2026-12-12' },
+    { id: 'w1g', title: 'Personal brand strategy done (1st run)',   date: '2026-12-12' },
+    { id: 'w1h', title: 'Workshop venue list ready',                date: '2026-12-12', note: 'by 10 Dec' },
+    // Week 2 · 14–19 Dec
+    { id: 'w2a', title: 'Editor hired',                             date: '2026-12-19' },
+    { id: 'w2b', title: 'Personal brand: 15-day batch recorded',    date: '2026-12-19' },
+    { id: 'w2c', title: 'Jan workshop venues finalised & booked',   date: '2026-12-19', note: 'by 20 Dec' },
+    { id: 'w2d', title: 'Workshop ads created',                     date: '2026-12-19' },
+    // Week 3 · 21–26 Dec
+    { id: 'w3a', title: 'Human account posts start',                date: '2026-12-26' },
+    { id: 'w3b', title: 'Personal brand recording in progress',     date: '2026-12-26' },
+    { id: 'w3c', title: '2 new workshop artworks explored & finalised', date: '2026-12-26' },
+    { id: 'w3d', title: '2 new workshop artworks recorded for ads', date: '2026-12-26' },
+    // Week 4 · 28 Dec – 2 Jan
+    { id: 'w4a', title: 'Run 1 hits 200 sales',                     date: '2027-01-02' },
+    // Not scheduled yet (give them a week in the app when you know)
+    { id: 'u1', title: 'Corporate outreach started',                date: null },
+    { id: 'u2', title: 'Jan workshop seats on sale',                date: null },
+    { id: 'u3', title: 'New Punch Needle kit (tote or toy) ready for Run 2', date: null },
+    { id: 'u4', title: 'Creator Wave 2 (35 creators) out for the new kit', date: null },
+    { id: 'u5', title: 'Run 2 hits 200',                            date: null },
+    { id: 'u6', title: '5 workshop types live',                     date: null },
+    { id: 'u7', title: '300 total sales: GST & company registration', date: null },
+    { id: 'u8', title: 'Cross stitch human account started',        date: null, note: 'only after both runs hit 200' },
+    { id: 'u9', title: 'Cross stitch kit launch plan ready',        date: null },
+    // Day 100
+    { id: 'm20', title: 'Final boss: Day 100 showcase', date: '2027-03-10', boss: true },
   ],
 };
 
@@ -139,14 +174,15 @@ export function defaultData() {
     for (const d of [w.sat, w.sun]) slots[d] = { headcount: 0, status: w.maybe ? 'maybe' : 'open' };
   }
   return {
-    version: 1,
+    version: 2, // 2 = weekly goals
     kits: { runs },
     workshops: { slots, typesLive: 0 },
     human: { followers: 0, posts: {} },
     linkedin: { posts: {} },
     corporate: { messages: {}, bookings: 0 },
     blogs: { posts: {} },
-    rest: {},
+    rest: {},      // rest days collected: { 'YYYY-MM-DD': true }
+    restPlan: {},  // in-app changes to the rest schedule: { 'YYYY-MM-DD': true (add) | false (remove) }
     milestones: CONFIG.milestones.map((m) => ({ ...m, done: false, doneAt: null })),
   };
 }

@@ -6,7 +6,7 @@
 import { CONFIG } from './config.js';
 import {
   todayLocal, addDays, diffDays, weekKey, fmtDate, challengeDays, challengeWeeks,
-  phaseFor, applyOps, summarize, normalize, restSundays, sundayOf,
+  phaseFor, applyOps, summarize, normalize, restDays, restDayOf, isRestDay, paceTarget, goalWeeks, goalWeekOf,
 } from './lib/logic.js';
 import {
   v, logoHoop, button, flower, butterfly, milestoneHoop, punchNeedle, yarnBall, threadCone,
@@ -33,8 +33,19 @@ const PAL = ['pink', 'marigold', 'teal', 'lilac', 'sky', 'mint'];
 const palAt = (i) => PAL[(i * 7 + (i >> 2)) % PAL.length];
 // the challenge starts on a Tuesday, so the first week is shown as "1 Dec", not the Monday before
 const wkLabel = (w) => fmtDate(w < CONFIG.startDate ? CONFIG.startDate : w);
-const dayOfWeekIdx = (d) => new Date(d + 'T00:00:00Z').getUTCDay();
 const dayName = (d) => fmtDate(d, { weekday: 'short', day: 'numeric', month: 'short' });
+const wdShort = (d) => fmtDate(d, { weekday: 'short' });
+const bossTitle = () => S.data.milestones.find((m) => m.boss)?.title || 'Final boss: Day 100 showcase';
+/** In a day's sheet: is it a rest day, and (edit mode) a button to add or remove it. */
+function restTile(day) {
+  const plan = S.data.restPlan || {}, on = isRestDay(day, plan);
+  const changed = day in plan;
+  if (!on && !S.editing) return '';
+  return `<div class="tile"><b>💗 ${on ? 'Rest day' : 'Not a rest day'}${on && S.data.rest[day] ? ' · collected' : ''}</b>
+    ${S.editing ? `<span class="row" style="gap:6px;margin-top:6px">
+      <button type="button" class="btn small" data-rest-plan="${day}" data-on="${on ? '0' : '1'}">${on ? 'Remove rest day' : 'Make this a rest day'}</button>
+      ${changed ? `<button type="button" class="btn small ghost" data-rest-reset="${day}">Back to usual</button>` : ''}</span>` : ''}</div>`;
+}
 const icon = (svg, w = 30) => `<span class="icon" style="width:${w}px">${svg}</span>`;
 const svgIcon = (inner, vb = '-20 -20 40 40') => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
 
@@ -47,9 +58,11 @@ function stepper(path, value, { step = 1, label = '', compact = false, fx = '' }
   </span>`;
 }
 const cutLine = (rot = 0) => `<div class="cutline" aria-hidden="true">${scissors(30, rot)}<span></span></div>`;
+// a goal is overdue once its WEEK has ended
+const msLate = (m, t) => !m.done && !!m.date && goalWeekOf(m.date).end < t;
 function msState(m, t) {
   if (m.done) return 'open';
-  if (m.date && m.date < t) return 'late';
+  if (msLate(m, t)) return 'late';
   if (m.boss) return 'boss';
   return 'closed';
 }
@@ -89,9 +102,18 @@ function countUp(el, from, to) {
 
 // ------------------------------------------------------------ today card ---
 function todayCard() {
+  const restD = restDayOf(today(), S.data.restPlan);
+  const restLine = restD
+    ? `<div class="weekfill">💗 Rest day · ${wdShort(restD)} ${fmtDate(restD)} <span class="dots">${S.data.rest[restD] ? '<span class="chip mint">collected</span>' : '<span class="chip">not yet</span>'}</span></div>`
+    : '<div class="weekfill">💗 Rest day <span class="dots"><span class="chip">none this week</span></span></div>';
   const t = today(), s = S.sum, d = S.data, wk = weekKey(t);
   const ph = phaseFor(t);
-  const open = d.milestones.filter((m) => !m.done && m.date).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 3);
+  const cw = goalWeekOf(t);
+  const weekGoals = d.milestones.filter((m) => m.date && goalWeekOf(m.date).n === cw.n && !m.boss);
+  const overdue = d.milestones.filter((m) => msLate(m, t));
+  const open = [...overdue, ...weekGoals.filter((m) => !m.done)];
+  const doneN = weekGoals.filter((m) => m.done).length;
+  const daysLeft = diffDays(cw.end, t);
   const li = s.linkedin.find((b) => b.week === wk);
   const bl = s.blogs.find((b) => b.week === wk);
   const dots = (b, c) => b && b.target
@@ -100,9 +122,7 @@ function todayCard() {
   const live = s.runs.find((r) => r.state === 'live');
   let runLine = '';
   if (live) {
-    const left = live.total - live.elapsed + 1;
-    const need = Math.max(0, live.goal - live.sales);
-    runLine = `<div class="weekfill">🧶 ${live.name}: ${num(live.sales)} sold <span class="muted small" style="margin-left:auto">need ~${Math.ceil(need / Math.max(1, left))}/day</span></div>`;
+    runLine = `<div class="weekfill">🧶 ${live.name}: ${num(live.sales)} sold <span class="muted small" style="margin-left:auto">pin ${num(live.expected)} by tonight</span></div>`;
   }
   const humanStarted = t >= CONFIG.human.startsPosting;
   const corpStarted = t >= CONFIG.corporate.messagingStarts;
@@ -116,17 +136,16 @@ function todayCard() {
       <button class="btn small" type="button" data-jump-today>📍 Find me on the path</button>
     </div>
     <div class="today-grid">
-      <div class="mini"><h4>${icon(svgIcon(milestoneHoop(0, 4, 'closed', 1.1), '-20 -20 40 40'), 22)} Next milestones</h4>
-        ${open.length ? open.map((m) => {
-          const late = m.date < t; const dd = diffDays(m.date, t);
-          return `<div class="todo">${msIcon(m, t)}<span class="t">${esc(m.title)}</span>
-          <span class="d chip ${late ? 'red' : dd <= 2 ? 'marigold' : 'sky'}">${late ? 'overdue' : dd === 0 ? 'today' : dd === 1 ? 'tomorrow' : fmtDate(m.date)}</span></div>`;
-        }).join('') : '<p class="muted small">All dated milestones done 🌈</p>'}
+      <div class="mini"><h4>${icon(svgIcon(milestoneHoop(0, 4, 'closed', 1.1), '-20 -20 40 40'), 22)} This week's goals <span class="muted small" style="margin-left:auto">${doneN}/${weekGoals.length}</span></h4>
+        <div class="small muted" style="font-weight:700;margin:-2px 0 4px">Week ${cw.n} · ${cw.label} · ${daysLeft <= 0 ? 'last day' : `${daysLeft} day${daysLeft === 1 ? '' : 's'} left`}</div>
+        ${open.length ? open.map((m) => `<div class="todo">${msIcon(m, t)}<span class="t">${esc(m.title)}</span>
+          ${msLate(m, t) ? '<span class="d chip red">overdue</span>' : m.note ? `<span class="d chip sky">${esc(m.note)}</span>` : ''}</div>`).join('')
+          : `<p class="muted small">${weekGoals.length ? 'All of this week\'s goals done 🌈' : 'No goals this week yet'}</p>`}
       </div>
       <div class="mini"><h4>${icon(spool({ count: 2, target: 3, colors: ['pink', 'sky'] }), 16)} This week's spools</h4>
         <div class="weekfill">💼 LinkedIn <span class="muted small">${li?.count ?? 0}/${li?.target ?? 0}</span>${dots(li, 'sky')}</div>
         <div class="weekfill">✍️ SEO blogs <span class="muted small">${bl?.count ?? 0}/${bl?.target ?? 0}</span>${dots(bl, 'lilac')}</div>
-        <div class="weekfill">💗 Rest day · Sun ${fmtDate(sundayOf(t))} <span class="dots">${d.rest[sundayOf(t)] ? '<span class="chip mint">collected</span>' : '<span class="chip">not yet</span>'}</span></div>
+        ${restLine}
         ${humanStarted ? `<div class="weekfill">🌸 Human posts <span class="dots"><span class="chip teal">${num(d.human.posts[wk] || 0)} this week</span></span></div>` : ''}
         ${corpStarted ? `<div class="weekfill">📨 Corporate msgs today <span class="dots"><span class="chip sky">${num(d.corporate.messages[t] || 0)}</span></span></div>` : ''}
         ${runLine}
@@ -178,7 +197,7 @@ function pathCard() {
       <text x="${p.x}" y="${p.y + 6}">${i + 1}</text>
       ${day.endsWith('-01') ? `<text class="datelbl" x="${p.x}" y="${p.y + 50}">${fmtDate(day, { month: 'short' })} 1</text>` : ''}
     </g>`;
-    if (dayOfWeekIdx(day) === 0) {
+    if (isRestDay(day, d.restPlan)) {
       const on = !!d.rest[day];
       hoops += `<g data-stone="${day}" aria-hidden="true" transform="translate(${p.x - 25} ${p.y + 25}) scale(.42)">
         <path d="M0 18 C -14 9 -17 1 -14 -5 C -11 -11 -3 -10 0 -4 C 3 -10 11 -11 14 -5 C 17 1 14 9 0 18 Z" style="fill:${on ? 'var(--pink)' : 'var(--card)'};stroke:${on ? 'rgba(0,0,0,.12)' : 'var(--pink)'}" stroke-width="2.4" ${on ? '' : 'stroke-dasharray="4 3"'}/></g>`;
@@ -200,7 +219,7 @@ function pathCard() {
     const ms = msByDate[day];
     if (ms) {
       const st = ms.every((m) => m.done) ? 'open' : ms.some((m) => !m.done && day < t) ? 'late' : ms.some((m) => m.boss) ? 'boss' : 'closed';
-      hoops += `<g data-stone="${day}" role="button" tabindex="0" aria-label="${ms.length} milestone${ms.length > 1 ? 's' : ''} on ${dayName(day)}">
+      hoops += `<g data-stone="${day}" role="button" tabindex="0" aria-label="${ms.length} goal${ms.length > 1 ? 's' : ''} due ${dayName(day)}">
         ${milestoneHoop(p.x + 24, p.y + 28, st, 1.12)}
         ${ms.length > 1 ? `<circle cx="${p.x + 38}" cy="${p.y + 18}" r="8" style="fill:var(--ink)"/><text x="${p.x + 38}" y="${p.y + 19}" font-size="11" text-anchor="middle" dominant-baseline="central" style="fill:var(--card);font-weight:800">${ms.length}</text>` : ''}
       </g>`;
@@ -226,13 +245,13 @@ function pathCard() {
         <path class="track-stitch" d="${trackD(days.length)}"/>
         ${doneN > 1 ? `<path class="track-yarn" d="${trackD(doneN)}" stroke="url(#rb)"/><path class="track-yarn-hi" d="${trackD(doneN)}"/>` : ''}
         ${stones}${signs}${hoops}${deco}${flutter}
-        <g transform="translate(${last.x - 74} ${last.y + 58})">${flower(0, 0, 8, 'pink', 'marigold')}<text x="14" y="5" font-size="15" style="font-family:var(--font-h);fill:var(--muted)">Final boss: showcase day</text></g>
+        <g transform="translate(${Math.max(14, Math.min(BOARD.W - 230, last.x - 74))} ${last.y + 58})">${flower(0, 0, 8, 'pink', 'marigold')}<text x="14" y="5" font-size="15" style="font-family:var(--font-h);fill:var(--muted)">${esc(bossTitle())}</text></g>
       </svg>
     </div>
     <div class="legend">
       ${CONFIG.phases.map((p, i) => `<span class="chip ${p.color}">P${i + 1} · ${esc(p.name)} · ${fmtDate(p.start)}–${fmtDate(p.end)}</span>`).join('')}
     </div>
-    ${undated.length ? `<div class="section-title">🔓 Unlockables (no date yet)</div><div class="row">${undated.map((m) => `<span class="chip ${m.done ? 'mint' : ''}">${m.done ? '🌈' : '🔒'} ${esc(m.title)}</span>`).join('')}</div>` : ''}
+    ${undated.length ? `<div class="section-title">📌 Not scheduled yet</div><div class="row">${undated.map((m) => `<span class="chip ${m.done ? 'mint' : ''}">${m.done ? '🌈' : '🔒'} ${esc(m.title)}</span>`).join('')}</div>` : ''}
   </section>`;
 }
 
@@ -289,7 +308,9 @@ function kitsCard() {
       ? `<span class="chip sky">Starts ${fmtDate(r.start)} · in ${diffDays(r.start, t)} day${diffDays(r.start, t) === 1 ? '' : 's'}</span>`
       : r.state === 'finished'
         ? `<span class="chip ${r.sales >= r.goal ? 'mint' : 'red'}">${r.sales >= r.stretch ? '⭐ Stretch hit!' : r.sales >= r.goal ? '🌈 Goal hit!' : 'Run ended'}</span>`
-        : `<span class="chip ${r.onPace ? 'mint' : 'marigold'}">${r.onPace ? '🦋 On pace' : `🐌 Behind by ${num(r.expected - r.sales)}`}</span>`;
+        : r.pace === 'on' ? '<span class="chip mint">🦋 On pace</span>'
+        : r.pace === 'warming' ? '<span class="chip sky">🌱 Warming up</span>'
+        : `<span class="chip marigold">🐌 Behind by ${num(r.expected - r.sales)}</span>`;
     const band = r.band
       ? `<span class="badge ${r.band.tone}">${r.band.emoji} ${r.band.label} · CAC ${inr(r.cac)}</span>`
       : `<span class="badge none">CAC shows after the first sale</span>`;
@@ -300,8 +321,9 @@ function kitsCard() {
         ${jarSVG(r, prev[r.id])}
         <div class="stats">
           <div class="stat"><span class="lbl">Sales</span><span class="big">${num(r.sales)}<span class="muted small"> / ${r.goal}</span></span></div>
-          <div><div class="pace" title="Yarn = sales, pin = where a straight path to ${r.goal} would be today"><div class="fill" style="width:${pct}%"></div>${r.state !== 'upcoming' ? `<div class="tick" style="left:calc(${tick}% - 6px)"></div>` : ''}</div>
-            <div class="small muted" style="font-weight:700;margin-top:4px">${r.state === 'upcoming' ? `Pace pin starts ${fmtDate(r.start)}` : `Day ${r.elapsed}/${r.total} · pace pin: ${num(r.expected)}`}</div></div>
+          <div><div class="pace" title="Yarn = sales, pin = ${r.ramp ? 'the weekly ramp target' : `where a straight path to ${r.goal} would be`} by the end of today"><div class="fill" style="width:${pct}%"></div>${r.state !== 'upcoming' ? `<div class="tick" style="left:calc(${tick}% - 6px)"></div>` : ''}</div>
+            <div class="small muted" style="font-weight:700;margin-top:4px">${r.state === 'upcoming' ? `Pace pin starts ${fmtDate(r.start)}` : `Day ${r.elapsed}/${r.total} · pace pin: ${num(r.expected)}`}</div>
+            ${r.ramp ? `<div class="small muted ramp">Weekly ramp: ${r.ramp.map((x) => `<span class="${t > x.by && r.sales >= x.target ? 'hit' : ''}">${x.target} by ${fmtDate(x.by)}</span>`).join(' · ')}</div>` : ''}</div>
           <div class="stat"><span class="lbl">Spend (incl. GST)</span><span style="font-weight:800;font-size:1.1rem">${inr(r.spend)}</span>
             <span class="small muted" style="font-weight:700">${r.budget != null && r.budget !== '' ? `Budget ${inr(r.budget)} · left ${inr(r.budgetLeft)}` : 'Budget: to be set'}</span></div>
           <div>${band}</div>
@@ -462,7 +484,7 @@ function corpCard() {
   }
   return `<section class="card q-corp" aria-labelledby="coH">
     <div class="card-head"><span class="quest-num qbtn" style="--c:var(--sky)">4</span><div class="grow"><h2 id="coH">Corporate + LinkedIn</h2>
-      <div class="quest-sub">Wind one thread per post · 1 in the first week (1–6 Dec), then 3 a week · full spool = +${CONFIG.xp.fullBottleBonus} bonus XP</div></div></div>
+      <div class="quest-sub">Wind one thread per post · 3 a week from 7 Dec (1–6 Dec: system set-up) · full spool = +${CONFIG.xp.fullBottleBonus} bonus XP</div></div></div>
     <h3>💼 LinkedIn spools <span class="muted small">· ${s.linkedinPosts} posts</span></h3>
     ${spoolRow('linkedin', s.linkedin)}
     <div class="corp-grid">
@@ -488,20 +510,22 @@ function blogsCard() {
   </section>`;
 }
 function restCard() {
-  const d = S.data, t = today(), thisSun = sundayOf(t);
+  const d = S.data, t = today(), thisRest = restDayOf(t, d.restPlan);
   return `<section class="card q-rest" aria-labelledby="reH">
-    <div class="card-head"><span class="quest-num qbtn" style="--c:var(--red)">♥</span><div class="grow"><h2 id="reH">Bonus: rest Sundays</h2>
-      <div class="quest-sub">Every Sunday is a rest day · a pincushion heart each · ${S.sum.restDays} collected · +${CONFIG.xp.restDay} XP each</div></div></div>
-    <div class="hearts">${restSundays().map((sun) => `<button type="button" class="heart ${d.rest[sun] ? 'on' : ''} ${sun === thisSun ? 'now' : ''}" data-rest="${sun}" aria-pressed="${!!d.rest[sun]}" aria-label="Rest day, Sunday ${fmtDate(sun)}">${pincushion(!!d.rest[sun])}<span>Sun</span>${fmtDate(sun)}</button>`).join('')}</div>
+    <div class="card-head"><span class="quest-num qbtn" style="--c:var(--red)">♥</span><div class="grow"><h2 id="reH">Bonus: rest days</h2>
+      <div class="quest-sub">Sundays in December, Mondays from January · a pincushion heart each · ${S.sum.restDays} collected · +${CONFIG.xp.restDay} XP each${S.editing ? ' · to move one, tap that day on the stitch path' : ''}</div></div></div>
+    <div class="hearts">${restDays(d.restPlan).map((day) => `<button type="button" class="heart ${d.rest[day] ? 'on' : ''} ${day === thisRest ? 'now' : ''}" data-rest="${day}" aria-pressed="${!!d.rest[day]}" aria-label="Rest day, ${dayName(day)}">${pincushion(!!d.rest[day])}<span>${wdShort(day)}</span>${fmtDate(day)}</button>`).join('')}</div>
   </section>`;
 }
 
 // ------------------------------------------------------------ milestones ---
-function msRow(m, t) {
+function msRow(m, t, inWeek = false) {
   const st = msState(m, t);
-  const dd = m.date ? diffDays(m.date, t) : null;
-  const when = !m.date ? '<span class="chip">unlockable</span>'
-    : `<span class="chip ${st === 'late' ? 'red' : m.done ? 'mint' : dd <= 2 ? 'marigold' : 'sky'}">${dayName(m.date)}${st === 'late' ? ' · overdue' : !m.done && dd >= 0 ? ` · ${dd === 0 ? 'today' : `in ${dd}d`}` : ''}</span>`;
+  const w = m.date ? goalWeekOf(m.date) : null, cw = goalWeekOf(t);
+  const when = inWeek ? (st === 'late' ? '<span class="chip red">overdue</span>' : '')
+    : !w ? '<span class="chip">not scheduled</span>'
+    : m.boss ? `<span class="chip ${st === 'late' ? 'red' : 'lilac'}">${dayName(m.date)}</span>`
+    : `<span class="chip ${st === 'late' ? 'red' : m.done ? 'mint' : w.n === cw.n ? 'marigold' : 'sky'}">Week ${w.n} · ${w.label}${st === 'late' ? ' · overdue' : !m.done && w.n === cw.n ? ' · this week' : ''}</span>`;
   return `<div class="ms ${m.done ? 'done' : ''} ${st === 'late' ? 'late' : ''} ${m.boss ? 'boss' : ''}">
     <button type="button" class="tick ${m.done ? 'on' : ''}" data-ms-toggle="${m.id}" aria-pressed="${m.done}" aria-label="Mark ${esc(m.title)} ${m.done ? 'not done' : 'done'}" ${S.editing ? '' : 'disabled'}>
       <svg viewBox="-20 -20 40 40" aria-hidden="true">${button(0, 0, 17, { fill: m.done ? 'var(--teal)' : 'var(--card)', rim: m.done ? 'rgba(255,255,255,.6)' : 'var(--teal)', holes: 4, stitched: m.done, dashed: !m.done })}</svg></button>
@@ -511,15 +535,26 @@ function msRow(m, t) {
   </div>`;
 }
 function milestonesCard() {
-  const t = today(), ms = S.data.milestones;
-  const dated = ms.filter((m) => m.date).sort((a, b) => a.date.localeCompare(b.date));
+  const t = today(), ms = S.data.milestones, cw = goalWeekOf(t);
+  const byWeek = new Map();
+  for (const m of ms.filter((x) => x.date).sort((a, b) => a.date.localeCompare(b.date))) {
+    const w = goalWeekOf(m.date);
+    if (!byWeek.has(w.n)) byWeek.set(w.n, { w, list: [] });
+    byWeek.get(w.n).list.push(m);
+  }
   const undated = ms.filter((m) => !m.date);
+  const groups = [...byWeek.values()].sort((a, b) => a.w.n - b.w.n).map(({ w, list }) => {
+    const done = list.filter((m) => m.done).length;
+    const tag = w.end < t ? (done === list.length ? '🌈 done' : 'week over') : w.n === cw.n ? 'this week' : '';
+    return `<div class="section-title wk-title ${w.n === cw.n ? 'now' : ''}">Week ${w.n} · ${w.label}<span class="wk-count">${done}/${list.length}${tag ? ` · ${tag}` : ''}</span></div>
+      <div class="ms-list">${list.map((m) => msRow(m, t, true)).join('')}</div>`;
+  }).join('');
   return `<section class="card" aria-labelledby="msH" id="milestones">
-    <div class="card-head">${icon(svgIcon(milestoneHoop(0, 4, 'open', 1.1)), 34)}<div class="grow"><h2 id="msH">Milestone hoops</h2>
-      <div class="quest-sub">${S.sum.milestonesDone}/${ms.length} finished · each one blooms with a rainbow · +${CONFIG.xp.milestone} XP · red = overdue</div></div>
+    <div class="card-head">${icon(svgIcon(milestoneHoop(0, 4, 'open', 1.1)), 34)}<div class="grow"><h2 id="msH">Weekly goal hoops</h2>
+      <div class="quest-sub">${S.sum.milestonesDone}/${ms.length} finished · +${CONFIG.xp.milestone} XP each · red = week ended, not done${S.editing ? ' · ✏️ to move a goal to another week' : ''}</div></div>
       <button type="button" class="btn pink small edit-only" data-ms-new>+ Add</button></div>
-    <div class="ms-list">${dated.map((m) => msRow(m, t)).join('')}</div>
-    ${undated.length ? `<div class="section-title">🔓 Unlockables</div><div class="ms-list">${undated.map((m) => msRow(m, t)).join('')}</div>` : ''}
+    ${groups}
+    ${undated.length ? `<div class="section-title wk-title">📌 Not scheduled yet<span class="wk-count">${undated.length}</span></div><div class="ms-list">${undated.map((m) => msRow(m, t, true)).join('')}</div>` : ''}
   </section>`;
 }
 
@@ -762,15 +797,21 @@ function stoneSheet(day) {
   openSheet(`<h3>Day ${i + 1} · ${dayName(day)}</h3>
     <div class="row">${ph ? `<span class="chip ${ph.color}">Phase ${CONFIG.phases.indexOf(ph) + 1}: ${esc(ph.name)}</span>` : '<span class="chip sky">Between phases</span>'}
       <span class="chip">${day < t ? 'stitched ✓' : day === t ? 'today 🪡' : `in ${diffDays(day, t)} days`}</span></div>
-    ${run ? `<div class="tile"><b>🧶 ${esc(run.name)} running</b><span class="small muted" style="font-weight:700">Day ${diffDays(day, run.start) + 1} of ${run.total} · pace pin ${Math.round(run.goal * (diffDays(day, run.start) + 1) / run.total)} sales by end of day</span></div>` : ''}
+    ${run ? `<div class="tile"><b>🧶 ${esc(run.name)} running</b><span class="small muted" style="font-weight:700">Day ${diffDays(day, run.start) + 1} of ${run.total} · pace pin ${paceTarget(run, day)} sales by end of day</span></div>` : ''}
+    ${restTile(day)}
     ${slot ? `<div class="tile"><b>🪡 Workshop</b><span class="small muted" style="font-weight:700">${slot.headcount || 0} / ${CONFIG.workshops.seatsPerTable} seats · ${slot.status}</span></div>` : ''}
-    ${ms.length ? `<div class="ms-list">${ms.map((m) => msRow(m, t)).join('')}</div>` : '<p class="muted" style="margin:0">No milestones on this day.</p>'}`);
+    ${ms.length ? `<div class="section-title">Goals due this week</div><div class="ms-list">${ms.map((m) => msRow(m, t)).join('')}</div>` : ''}`);
 }
 function msSheet(m) {
-  openSheet(`<h3>${m ? '✏️ Edit milestone' : '🌸 New milestone'}</h3>
+  const t = today(), cur = m ? (m.date ? goalWeekOf(m.date).n : '') : goalWeekOf(t).n;
+  const custom = m?.date && !goalWeeks().some((w) => w.end === m.date) ? m.date : null; // e.g. the Day 100 date
+  openSheet(`<h3>${m ? '✏️ Edit goal' : '🌸 New goal'}</h3>
     <form id="msForm" class="dlg-inner" style="padding:0">
       <label class="field">Title<input name="title" required maxlength="160" value="${esc(m?.title || '')}"></label>
-      <label class="field">Date (leave empty for an unlockable)<input name="date" type="date" value="${m?.date || ''}" min="2026-01-01" max="2028-12-31"></label>
+      <label class="field">Week<select name="date">
+        ${custom ? `<option value="${custom}" selected>Keep: ${dayName(custom)}</option>` : ''}
+        ${goalWeeks().map((w) => `<option value="${w.end}" ${!custom && w.n === cur ? 'selected' : ''}>Week ${w.n} · ${w.label}${w.end < t ? ' (past)' : w.n === goalWeekOf(t).n ? ' (this week)' : ''}</option>`).join('')}
+        <option value="" ${!custom && cur === '' ? 'selected' : ''}>📌 Not scheduled yet</option></select></label>
       <label class="field">Note (optional)<input name="note" maxlength="160" value="${esc(m?.note || '')}"></label>
       <div class="row"><button class="btn pink" type="submit">Save</button><button class="btn" type="button" data-close>Cancel</button></div>
     </form>`);
@@ -822,6 +863,13 @@ document.addEventListener('click', (e) => {
   if (ds.msDel) {
     const m = S.data.milestones.find((x) => x.id === ds.msDel);
     if (m && confirm(`Delete "${m.title}"?`)) send([{ op: 'milestone_delete', id: m.id }], e);
+    return;
+  }
+  if (ds.restPlan || ds.restReset) {
+    if (!S.editing) return;
+    const day = ds.restPlan || ds.restReset;
+    send([ds.restReset ? { op: 'unset', path: `restPlan.${day}` } : { op: 'set', path: `restPlan.${day}`, value: ds.on === '1' }], e);
+    setTimeout(() => stoneSheet(day), 0);
     return;
   }
   if (ds.rest) {

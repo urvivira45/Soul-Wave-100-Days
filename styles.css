@@ -461,3 +461,14 @@ body { overflow-wrap: break-word; }
   .human-grid { grid-template-columns: 104px minmax(0, 1fr); }
   .today h2 { font-size: 1.3rem; }
 }
+
+/* weekly ramp checkpoints under a run's pace bar */
+.ramp { font-weight: 700; margin-top: 2px; line-height: 1.5; }
+.ramp .hit { color: var(--teal); }
+.ramp .hit::before { content: '✓ '; }
+.btn.ghost { background: transparent; box-shadow: inset 0 0 0 2px var(--line); }
+
+/* weekly goal groups */
+.wk-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; border-top: 1.5px dashed var(--line); padding-top: 10px; }
+.wk-title.now { color: var(--ink); }
+.wk-title .wk-count { margin-left: auto; font-family: var(--font-b); font-size: .78rem; font-weight: 800; color: var(--muted); }

@@ -103,7 +103,7 @@ Environment variables only apply after a redeploy: Vercel → your project → *
 
 **I tapped something by mistake.** Tap **−**, or type the right number in the box. Every change is also logged in the `tracker_log` table in Supabase (Table Editor), so nothing is ever truly lost.
 
-**How do I change dates, goals, milestones or XP?** Milestones can be added, edited, re-dated and deleted in the app (edit mode). Everything else lives in `config.js`:
+**How do I change dates, goals, milestones or XP?** Weekly goals can be added, edited, moved to another week and deleted in the app (edit mode). Rest days can be moved by tapping a day on the stitch path. Everything else lives in `config.js`:
 1. Open `config.js` in any text editor (TextEdit works; VS Code is nicer) and change the values.
 2. In GitHub Desktop, write a short summary (e.g. "Set Run 2 budget") → **Commit to main** → **Push origin**.
 3. Vercel redeploys automatically in under a minute.

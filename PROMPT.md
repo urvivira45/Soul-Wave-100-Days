@@ -16,27 +16,28 @@ Top bar: brand logo, Day X of [100], total XP, level with a fun name ([8 level n
  - [Run/campaign 1: dates, budget, goal, stretch goal]
  - [Run/campaign 2: dates, goal, stretch goal, budget editable]
  - For each run I enter sales and spend. Show each run as a glass jar with a gingham cloth lid, filling with yarn balls (one per sale), a ribbon at the goal, a star at the stretch.
- - CAC = spend / sales. Badges: [≤ ₹X "Profitable", ≤ ₹Y "Green, scale", ₹Y–Z "Amber, hold", above ₹Z "Red"]. Show on pace / behind vs a straight line to the goal.
+ - CAC = spend / sales. Badges: [≤ ₹X "Profitable", ≤ ₹Y "Green, scale", ₹Y–Z "Amber, hold", above ₹Z "Red"]. Show on pace / behind with a pace pin: a straight line to the goal, or weekly cumulative targets if I give them (e.g. [20 by DATE, 70 by DATE…], moving daily in between). Don't show "behind" before day 3 of a run.
  - [Optional checkpoint banner, e.g. when spend passes ₹N]
  - Total sales counter toward [N] ([what it unlocks]).
 2. [EVENTS / WORKSHOPS]: [dates]. Each slot is an embroidery-hoop table with [12] button seats; I enter headcount, buttons fill with colour, the hoop blooms with flowers at [10]+. A slot can be marked cancelled. [Days off.]
 3. [AUDIENCE]: follower count, goal [N] by the last day, shown as an embroidered flower that grows taller, with a butterfly at the goal line. Weekly posts counter.
 4. [OUTREACH]: a weekly thread spool (target [N] a week). Tapping + winds one coloured band of thread; a full spool sparkles, a butterfly lands on it, and it gives bonus XP. Tap − to undo. [Daily outreach messages and bookings counters.]
 5. [CONTENT]: weekly thread spools, target [N] a week.
-BONUS: Rest days, every Sunday; collecting it fills a pincushion heart and gives XP.
+BONUS: One rest day a week [e.g. Sundays, or Sundays until a date then Mondays]; collecting it fills a pincushion heart and gives XP. I can move single rest days in the app.
 
-## Milestones (embroidery hoops on the path, +50 XP when ticked, red if overdue)
-- [Milestone]: [date]
-- [Milestone]: [date]
-- [Unlockable milestone with no date]
-- Day [100] review: [END DATE] (final boss)
-Let me add, edit, delete and re-date milestones from the app.
+## Weekly goals (embroidery hoops on the path, +50 XP when ticked, red if the week ends and it's not done)
+Goals belong to a week, not a day. Weeks: [first block, e.g. 1–12 Dec], then Monday–Saturday.
+- Week 1 ([dates]): [goal], [goal], [goal (by DATE)]
+- Week 2 ([dates]): [goal], [goal]
+- Not scheduled yet: [goal], [goal]
+- Final boss: Day [100] showcase: [END DATE]
+Let me add, tick, delete and move goals to another week from the app.
 
 ## XP
 [Sale 10, seat 5, post 15, blog 15, outreach message 2, booking 100, every 100 followers 10, milestone 50, full weekly spool +25, rest day 10.]
 
 ## Other
-- A "Today" card at the top: the next 3 open milestones by date, and this week's spools still to wind.
+- A "Today" card at the top: this week's open goals (plus any overdue), and this week's spools still to wind.
 - Use real dates in [Asia/Kolkata] time.
 - Simple edit mode: unlock with the passcode, then +/− buttons and number inputs everywhere. Every change saves to the database instantly.
 - An API route (passcode protected) so my AI agents can push sales and spend.

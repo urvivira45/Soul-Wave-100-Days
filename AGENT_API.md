@@ -43,7 +43,7 @@ curl -X POST https://YOUR-SITE.vercel.app/api/update \
 
 ## Everything you can change
 
-`@week` means "this week" and `@today` means "today" (India time), so agents don't have to work out dates.
+`@week` means "this week", `@today` means "today" and `@rest` means "this week's rest day" (India time), so agents don't have to work out dates.
 You can also write real dates like `2026-12-14` (weeks always start on a Monday).
 
 | Path | Meaning |
@@ -60,28 +60,33 @@ You can also write real dates like `2026-12-14` (weeks always start on a Monday)
 | `blogs.posts.@week` | SEO blogs this week |
 | `corporate.messages.@today` | Corporates messaged today |
 | `corporate.bookings` | Corporate workshops booked |
-| `rest.@sunday` | Rest day (every Sunday) collected this week (`true` / `false`, use `set`), or a date like `rest.2026-12-06` |
+| `rest.@rest` | This week's rest day collected (`true` / `false`, use `set`), or a date like `rest.2026-12-06`. Rest days are Sundays in December and Mondays from January |
+| `restPlan.2027-01-09` | Move the rest schedule: `true` makes that day a rest day, `false` removes it. Use `unset` to go back to the usual day |
 
-## Milestones
+## Weekly goals (milestones)
 
-Send a list of `ops`:
+Goals belong to a week. Week 1 is 1–12 Dec, week 2 is 14–19 Dec, then every week runs Monday–Saturday (week 14 is 8–10 Mar).
+Use `"week": 3` to put a goal in week 3, or `"week": null` for "not scheduled yet". Send a list of `ops`:
 
 ```json
 { "ops": [
-  { "op": "milestone", "id": "m4", "patch": { "done": true } },
-  { "op": "milestone", "id": "m14", "patch": { "date": "2027-01-06" } },
-  { "op": "milestone_add", "milestone": { "title": "Press feature live", "date": "2027-02-01" } },
-  { "op": "milestone_delete", "id": "m19" }
+  { "op": "milestone", "id": "w1b", "patch": { "done": true } },
+  { "op": "milestone", "id": "u3", "patch": { "week": 5 } },
+  { "op": "milestone_add", "milestone": { "title": "Press feature live", "week": 8, "note": "by 3 Feb" } },
+  { "op": "milestone_delete", "id": "u9" }
 ]}
 ```
 
-Milestone ids (`m1`, `m2`, …) are listed in `GET /api/state` under `data.milestones`.
+Goal ids (`w1a`, `w2c`, `u3`, …) are listed in `GET /api/state` under `data.milestones`. A goal's `date` is the last day of its week.
 
 ## What comes back
 
 ```json
-{ "ok": true, "summary": { "xp": 1240, "levelName": "Steady Hands", "kitSales": 87, "runs": [ { "id": "run1", "sales": 87, "cac": 342.5, "band": { "label": "Green, scale" }, "onPace": true } ] } }
+{ "ok": true, "summary": { "xp": 1240, "levelName": "Steady Hands", "kitSales": 87, "runs": [ { "id": "run1", "sales": 87, "expected": 70, "pace": "on", "cac": 342.5, "band": { "label": "Green, scale" }, "onPace": true } ] } }
 ```
+
+`expected` is the pace pin (Run 1 follows the weekly ramp: 20 by 9 Dec, 70 by 16 Dec, 155 by 23 Dec, 200 by 29 Dec).
+`pace` is `on`, `warming` (short, but before day 3 of the run) or `behind`.
 
 Errors come back as `{ "error": "..." }`: 401 means wrong passcode, 400 means the request needs fixing.
 
