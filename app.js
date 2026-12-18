@@ -6,7 +6,7 @@
 import { CONFIG } from './config.js';
 import {
   todayLocal, addDays, diffDays, weekKey, fmtDate, challengeDays, challengeWeeks,
-  phaseFor, applyOps, summarize, normalize, restDays, restDayOf, isRestDay, paceTarget, goalWeeks, goalWeekOf,
+  applyOps, summarize, normalize, restDays, restDayOf, isRestDay, paceTarget, goalWeeks, goalWeekOf,
 } from './lib/logic.js';
 import {
   v, logoHoop, button, flower, butterfly, milestoneHoop, punchNeedle, yarnBall, threadCone,
@@ -107,7 +107,6 @@ function todayCard() {
     ? `<div class="weekfill">💗 Rest day · ${wdShort(restD)} ${fmtDate(restD)} <span class="dots">${S.data.rest[restD] ? '<span class="chip mint">collected</span>' : '<span class="chip">not yet</span>'}</span></div>`
     : '<div class="weekfill">💗 Rest day <span class="dots"><span class="chip">none this week</span></span></div>';
   const t = today(), s = S.sum, d = S.data, wk = weekKey(t);
-  const ph = phaseFor(t);
   const cw = goalWeekOf(t);
   const weekGoals = d.milestones.filter((m) => m.date && goalWeekOf(m.date).n === cw.n && !m.boss);
   const overdue = d.milestones.filter((m) => msLate(m, t));
@@ -122,7 +121,7 @@ function todayCard() {
   const live = s.runs.find((r) => r.state === 'live');
   let runLine = '';
   if (live) {
-    runLine = `<div class="weekfill">🧶 ${live.name}: ${num(live.sales)} sold <span class="muted small" style="margin-left:auto">pin ${num(live.expected)} by tonight</span></div>`;
+    runLine = `<div class="weekfill">🧶 ${live.name}: ${num(live.sales)} order${live.sales === 1 ? '' : 's'} <span class="muted small" style="margin-left:auto">need ${num(live.perDay)}/day</span></div>`;
   }
   const humanStarted = t >= CONFIG.human.startsPosting;
   const corpStarted = t >= CONFIG.corporate.messagingStarts;
@@ -131,7 +130,7 @@ function todayCard() {
     <div class="row between">
       <div>
         <h2 id="todayH">Today · ${dayName(t)}</h2>
-        <div class="quest-sub">${ph ? `Phase ${CONFIG.phases.indexOf(ph) + 1}: ${esc(ph.name)}` : s.day < 1 ? 'Warming up' : s.day > s.totalDays ? 'All done!' : 'Breather between phases 🌴'}${s.day >= 1 && s.day <= s.totalDays ? ` · ${s.totalDays - s.day} days left` : ''}</div>
+        <div class="quest-sub">${s.day < 1 ? 'Warming up' : s.day > s.totalDays ? 'All done!' : `Day ${s.day} of ${s.totalDays} · ${s.totalDays - s.day} days left`}</div>
       </div>
       <button class="btn small" type="button" data-jump-today>📍 Find me on the path</button>
     </div>
@@ -174,6 +173,8 @@ function trackD(n) {
   }
   return d;
 }
+// one colour per month on the stitch path (Dec pink, Jan marigold, Feb teal, Mar lilac)
+const MONTH_COLORS = ['pink', 'marigold', 'teal', 'lilac', 'sky', 'mint', 'pink', 'marigold', 'teal', 'lilac', 'sky', 'mint'];
 function pathCard() {
   const t = today(), days = challengeDays(), d = S.data;
   const rows = Math.ceil(days.length / BOARD.cols);
@@ -185,11 +186,11 @@ function pathCard() {
 
   let stones = '', signs = '', hoops = '', deco = '';
   days.forEach((day, i) => {
-    const p = stonePos(i), ph = phaseFor(day);
-    const c = ph ? ph.color : 'sky';
+    const p = stonePos(i);
+    const c = MONTH_COLORS[+day.slice(5, 7) % MONTH_COLORS.length];
     const cls = day < t ? 'past' : day === t ? 'today' : 'future';
     const fill = cls === 'past' ? v(c) : cls === 'today' ? 'var(--card)' : v(c + '-s');
-    stones += `<g class="stone ${cls}" data-stone="${day}" role="button" tabindex="0" aria-label="Day ${i + 1}, ${dayName(day)}${ph ? ', ' + esc(ph.name) : ''}" ${day === t ? 'id="todayStone"' : ''}>
+    stones += `<g class="stone ${cls}" data-stone="${day}" role="button" tabindex="0" aria-label="Day ${i + 1}, ${dayName(day)}" ${day === t ? 'id="todayStone"' : ''}>
       ${cls === 'today' ? `<circle class="glow" cx="${p.x}" cy="${p.y}" r="${BOARD.r + 11}"/>` : ''}
       <g class="btn-g">${button(p.x, p.y, BOARD.r, {
         fill, rim: cls === 'past' ? 'rgba(255,255,255,.6)' : v(c), stitched: cls === 'past', dashed: cls !== 'past',
@@ -203,19 +204,6 @@ function pathCard() {
         <path d="M0 18 C -14 9 -17 1 -14 -5 C -11 -11 -3 -10 0 -4 C 3 -10 11 -11 14 -5 C 17 1 14 9 0 18 Z" style="fill:${on ? 'var(--pink)' : 'var(--card)'};stroke:${on ? 'rgba(0,0,0,.12)' : 'var(--pink)'}" stroke-width="2.4" ${on ? '' : 'stroke-dasharray="4 3"'}/></g>`;
     }
     if (cls === 'today') deco += `<g class="token">${punchNeedle(p.x + 24, p.y - 34, .9, 35)}</g>`;
-    // phase signposts: fabric labels with a stitched edge
-    const ps = CONFIG.phases.findIndex((x) => x.start === day);
-    if (ps >= 0) {
-      const ph2 = CONFIG.phases[ps];
-      const label = `Phase ${ps + 1} · ${ph2.short}`;
-      const w = label.length * 8.3 + 34;
-      const x = Math.max(4, Math.min(BOARD.W - w - 4, p.x - w / 2 - (day === t ? 40 : 0)));
-      signs += `<g class="sign">
-        <rect x="${x}" y="${p.y - 72}" width="${w}" height="28" rx="6" style="fill:${v(ph2.color + '-s')};stroke:${v(ph2.color)}"/>
-        <rect x="${x + 4}" y="${p.y - 68}" width="${w - 8}" height="20" rx="4" fill="none" style="stroke:${v(ph2.color)}" stroke-width="1.4" stroke-dasharray="4 3"/>
-        <circle cx="${x + 14}" cy="${p.y - 58}" r="3.2" style="fill:var(--card);stroke:${v(ph2.color)}" stroke-width="1.5"/>
-        <text x="${x + 23}" y="${p.y - 57}">${esc(label)}</text></g>`;
-    }
     const ms = msByDate[day];
     if (ms) {
       const st = ms.every((m) => m.done) ? 'open' : ms.some((m) => !m.done && day < t) ? 'late' : ms.some((m) => m.boss) ? 'boss' : 'closed';
@@ -248,9 +236,6 @@ function pathCard() {
         <g transform="translate(${Math.max(14, Math.min(BOARD.W - 230, last.x - 74))} ${last.y + 58})">${flower(0, 0, 8, 'pink', 'marigold')}<text x="14" y="5" font-size="15" style="font-family:var(--font-h);fill:var(--muted)">${esc(bossTitle())}</text></g>
       </svg>
     </div>
-    <div class="legend">
-      ${CONFIG.phases.map((p, i) => `<span class="chip ${p.color}">P${i + 1} · ${esc(p.name)} · ${fmtDate(p.start)}–${fmtDate(p.end)}</span>`).join('')}
-    </div>
     ${undated.length ? `<div class="section-title">📌 Not scheduled yet</div><div class="row">${undated.map((m) => `<span class="chip ${m.done ? 'mint' : ''}">${m.done ? '🌈' : '🔒'} ${esc(m.title)}</span>`).join('')}</div>` : ''}
   </section>`;
 }
@@ -281,16 +266,13 @@ function jarSVG(run, prevSales) {
     balls += yarnBall(x, y, r, v(palAt(i)), isNew ? 'ball new' : 'ball', isNew ? `animation-delay:${delay}ms` : '');
   }
   const yAt = (k) => bottom + r - (k / cols) * sy;
-  const gy = yAt(run.goal), sty = yAt(run.stretch);
-  const star = (x, y) => `<path d="M${x} ${y - 9} l2.6 5.4 6 .8 -4.4 4.1 1.1 5.9 -5.3 -2.9 -5.3 2.9 1.1 -5.9 -4.4 -4.1 6 -.8z" style="fill:var(--marigold)" stroke="rgba(0,0,0,.15)"/>`;
-  return `<svg class="jar" viewBox="0 0 200 272" role="img" aria-label="${run.name} yarn jar: ${run.sales} yarn balls, goal ${run.goal}, stretch ${run.stretch}">
+  const gy = yAt(run.goal);
+  return `<svg class="jar" viewBox="0 0 200 272" role="img" aria-label="${run.name} yarn jar: ${run.sales} orders, goal ${run.goal}">
     <defs><pattern id="gingham" width="10" height="10" patternUnits="userSpaceOnUse"><rect width="10" height="10" style="fill:var(--card)"/><rect width="5" height="10" style="fill:var(--pink-s)"/><rect width="10" height="5" style="fill:var(--pink-s)" opacity=".8"/><rect width="5" height="5" style="fill:var(--pink)" opacity=".55"/></pattern></defs>
     <rect class="glass" x="18" y="40" width="164" height="222" rx="28"/>
     <g>${balls}</g>
     <line class="goal-line" x1="20" x2="180" y1="${gy}" y2="${gy}"/>
     <rect x="22" y="${gy - 19}" width="34" height="16" rx="4" style="fill:var(--pink)"/><text x="39" y="${gy - 7}" text-anchor="middle" style="fill:#fff">${run.goal}</text>
-    <line x1="20" x2="180" y1="${sty}" y2="${sty}" style="stroke:var(--marigold)" stroke-width="2" stroke-dasharray="3 6"/>
-    ${star(160, sty - 6)}<text x="142" y="${sty - 6}" text-anchor="end">${run.stretch}</text>
     <rect x="34" y="52" width="10" height="80" rx="5" fill="#fff" opacity=".45"/>
     <path d="M26 44 Q 22 18 44 14 L156 14 Q 178 18 174 44 Q 100 54 26 44 Z" fill="url(#gingham)" stroke="rgba(0,0,0,.1)"/>
     <path d="M30 40 Q 100 50 170 40" fill="none" style="stroke:var(--pink)" stroke-width="5"/>
@@ -307,44 +289,36 @@ function kitsCard() {
     const statusLine = r.state === 'upcoming'
       ? `<span class="chip sky">Starts ${fmtDate(r.start)} · in ${diffDays(r.start, t)} day${diffDays(r.start, t) === 1 ? '' : 's'}</span>`
       : r.state === 'finished'
-        ? `<span class="chip ${r.sales >= r.goal ? 'mint' : 'red'}">${r.sales >= r.stretch ? '⭐ Stretch hit!' : r.sales >= r.goal ? '🌈 Goal hit!' : 'Run ended'}</span>`
+        ? `<span class="chip ${r.sales >= r.goal ? 'mint' : 'red'}">${r.sales >= r.goal ? '🌈 Goal hit!' : 'Run ended'}</span>`
         : r.pace === 'on' ? '<span class="chip mint">🦋 On pace</span>'
         : r.pace === 'warming' ? '<span class="chip sky">🌱 Warming up</span>'
         : `<span class="chip marigold">🐌 Behind by ${num(r.expected - r.sales)}</span>`;
-    const band = r.band
-      ? `<span class="badge ${r.band.tone}">${r.band.emoji} ${r.band.label} · CAC ${inr(r.cac)}</span>`
-      : `<span class="badge none">CAC shows after the first sale</span>`;
+    const need = r.state === 'finished' ? ''
+      : r.sales >= r.goal ? '🌈 Goal reached'
+      : `${num(r.perDay)} orders/day ${r.state === 'upcoming' ? `once it starts (${r.daysLeft} days)` : `for the next ${r.daysLeft} day${r.daysLeft === 1 ? '' : 's'}`}`;
     return `<div class="run">
-      <div class="run-top"><div style="flex:1;min-width:0"><h3>${esc(r.name)} <span class="muted small">· ${fmtDate(r.start)}–${fmtDate(r.end)}</span></h3>
-        <div class="quest-sub">${esc(r.subtitle)}</div></div>${statusLine}</div>
+      <div class="run-top"><div style="flex:1;min-width:0"><h3>${esc(r.name)} <span class="muted small">· ${fmtDate(r.start)}–${fmtDate(r.end)}</span></h3></div>${statusLine}</div>
       <div class="jar-row">
         ${jarSVG(r, prev[r.id])}
         <div class="stats">
-          <div class="stat"><span class="lbl">Sales</span><span class="big">${num(r.sales)}<span class="muted small"> / ${r.goal}</span></span></div>
-          <div><div class="pace" title="Yarn = sales, pin = ${r.ramp ? 'the weekly ramp target' : `where a straight path to ${r.goal} would be`} by the end of today"><div class="fill" style="width:${pct}%"></div>${r.state !== 'upcoming' ? `<div class="tick" style="left:calc(${tick}% - 6px)"></div>` : ''}</div>
-            <div class="small muted" style="font-weight:700;margin-top:4px">${r.state === 'upcoming' ? `Pace pin starts ${fmtDate(r.start)}` : `Day ${r.elapsed}/${r.total} · pace pin: ${num(r.expected)}`}</div>
-            ${r.ramp ? `<div class="small muted ramp">Weekly ramp: ${r.ramp.map((x) => `<span class="${t > x.by && r.sales >= x.target ? 'hit' : ''}">${x.target} by ${fmtDate(x.by)}</span>`).join(' · ')}</div>` : ''}</div>
-          <div class="stat"><span class="lbl">Spend (incl. GST)</span><span style="font-weight:800;font-size:1.1rem">${inr(r.spend)}</span>
-            <span class="small muted" style="font-weight:700">${r.budget != null && r.budget !== '' ? `Budget ${inr(r.budget)} · left ${inr(r.budgetLeft)}` : 'Budget: to be set'}</span></div>
-          <div>${band}</div>
+          <div class="stat"><span class="lbl">Orders</span><span class="big">${num(r.sales)}<span class="muted small"> / ${r.goal}</span></span></div>
+          <div><div class="pace" title="Yarn = orders, pin = where a straight line to ${r.goal} would be by the end of today"><div class="fill" style="width:${pct}%"></div>${r.state !== 'upcoming' ? `<div class="tick" style="left:calc(${tick}% - 6px)"></div>` : ''}</div>
+            <div class="small muted" style="font-weight:700;margin-top:4px">${r.state === 'upcoming' ? `Pace pin starts ${fmtDate(r.start)}` : `Day ${r.elapsed}/${r.total} · pace pin: ${num(r.expected)}`}</div></div>
+          ${need ? `<div class="stat"><span class="lbl">Needed to hit ${r.goal}</span><span style="font-weight:800;font-size:1.1rem">${need}</span></div>` : ''}
         </div>
       </div>
       <div class="controls edit-only">
-        <div class="ctl">🧶 Sales ${stepper(`kits.runs.${r.id}.sales`, r.sales, { label: `${r.name} sales`, fx: 'sale' })}</div>
-        <div class="ctl">💸 Total spend ₹ ${stepper(`kits.runs.${r.id}.spend`, r.spend, { step: 1000, label: `${r.name} spend` })}</div>
-        <div class="ctl">🎯 Budget ₹ <span class="stepper"><input type="number" inputmode="decimal" min="0" style="width:120px" value="${r.budget ?? ''}" placeholder="set later" data-set="kits.runs.${r.id}.budget" aria-label="${r.name} budget"></span></div>
+        <div class="ctl">🧶 Orders ${stepper(`kits.runs.${r.id}.sales`, r.sales, { label: `${r.name} orders`, fx: 'sale' })}</div>
       </div>
     </div>`;
   }).join('');
   const tg = CONFIG.kits.totalGoal;
   return `<section class="card q-kits" aria-labelledby="kitsH">
     <div class="card-head"><span class="quest-num qbtn" style="--c:var(--pink)">1</span><div class="grow"><h2 id="kitsH">Kits <span class="chip pink">decides the challenge</span></h2>
-      <div class="quest-sub">One yarn ball per sale · ribbon at 200 · star at 250 · +${CONFIG.xp.kitSale} XP per sale</div></div></div>
+      <div class="quest-sub">One yarn ball per order · ribbon at the goal · +${CONFIG.xp.kitSale} XP per order</div></div></div>
     <div class="runs">${runs}</div>
-    <div class="total-bar"><div class="row between" style="margin-bottom:6px"><b>🏁 Total kit sales</b><span class="small muted" style="font-weight:700">${tg} ${esc(CONFIG.kits.totalGoalLabel)}</span></div>
-      <div class="meter"><div class="fill" style="width:${Math.min(100, (s.kitSales / tg) * 100)}%"></div><div class="txt">${num(s.kitSales)} / ${tg}${s.kitSales >= tg ? ' 🔓 unlocked!' : ''}</div></div>
-      <div class="small muted" style="margin-top:6px;font-weight:700">Total spend ${inr(s.kitSpend)}${s.kitSales ? ` · blended CAC ${inr(s.kitSpend / s.kitSales)}` : ''}</div></div>
-    <div class="small muted" style="margin-top:8px">CAC bands: 💚 ≤ ₹300 Profitable (goal) · 🟢 ≤ ₹380 Green, scale · 🟠 ₹380–430 Amber, hold · 🔴 above ₹430 Red</div>
+    <div class="total-bar"><div class="row between" style="margin-bottom:6px"><b>🏁 Total orders</b><span class="small muted" style="font-weight:700">${tg} ${esc(CONFIG.kits.totalGoalLabel)}</span></div>
+      <div class="meter"><div class="fill" style="width:${Math.min(100, (s.kitSales / tg) * 100)}%"></div><div class="txt">${num(s.kitSales)} / ${tg}${s.kitSales >= tg ? ' 🔓 unlocked!' : ''}</div></div></div>
   </section>`;
 }
 
@@ -366,6 +340,17 @@ function tableSVG(hc, glow) {
     <circle cx="60" cy="60" r="28" fill="none" style="stroke:var(--wood)" stroke-width="5"/>
     <text class="hc" x="60" y="61">${hc}</text></svg>`;
 }
+/** Which workshop runs in a slot: a picker in edit mode, the name otherwise. */
+function wsPick(day, sl) {
+  const ws = CONFIG.workshops, opts = ws.optionsByMonth[day.slice(0, 7)] || [];
+  if (!opts.length) return '';
+  const name = sl.workshop && ws.options[sl.workshop];
+  return `<div class="ws-name ${name ? '' : 'muted'}">${name ? esc(name) : 'workshop not picked'}</div>
+    <select class="edit-only" data-set="workshops.slots.${day}.workshop" aria-label="Workshop for ${dayName(day)}">
+      <option value="" ${name ? '' : 'selected'}>Pick workshop…</option>
+      ${opts.map((id) => `<option value="${id}" ${sl.workshop === id ? 'selected' : ''}>${esc(ws.options[id])}</option>`).join('')}
+    </select>`;
+}
 function workshopsCard() {
   const d = S.data, t = today();
   const ws = CONFIG.workshops;
@@ -381,6 +366,7 @@ function workshopsCard() {
         ${tableSVG(hc, glow)}
         <div class="day">${fmtDate(day, { weekday: 'short' })} ${day < t ? '✓' : ''} ${statusChip[sl.status] || ''}</div>
         <div style="margin-top:6px">${stepper(`workshops.slots.${day}.headcount`, hc, { compact: true, label: `seats ${day}`, fx: 'seat' })}</div>
+        ${wsPick(day, sl)}
         <select class="edit-only" data-set="workshops.slots.${day}.status" aria-label="Status for ${dayName(day)}">
           ${['open', 'maybe', 'corporate', 'cancelled'].map((o) => `<option value="${o}" ${sl.status === o ? 'selected' : ''}>${o}</option>`).join('')}
         </select>
@@ -388,12 +374,16 @@ function workshopsCard() {
     }).join('');
     return `<div class="weekend"><h4>${title} ${w.maybe ? '<span class="chip marigold">maybe weekend</span>' : ''}</h4><div class="tables">${tables}</div></div>`;
   }).join('');
-  const types = Number(d.workshops.typesLive) || 0;
+  const live = d.workshops.live || {};
+  const liveN = ws.types.filter((id) => live[id]).length;
+  const oldCount = Number(d.workshops.typesLive) || 0;
   return `<section class="card q-workshops" aria-labelledby="wsH">
     <div class="card-head"><span class="quest-num qbtn" style="--c:var(--marigold)">2</span><div class="grow"><h2 id="wsH">Workshops</h2>
       <div class="quest-sub">${S.sum.seats} seats filled · each table is a hoop with 12 button seats · blooms at ${ws.glowAt}+ · +${CONFIG.xp.workshopSeat} XP per seat</div></div></div>
-    <div class="tile" style="margin-bottom:12px"><div class="row between"><b>🧵 Workshop types live</b><span class="chip ${types >= ws.typesGoal ? 'mint' : 'marigold'}">${types} / ${ws.typesGoal}</span></div>
-      <div class="row between"><div class="cones">${Array.from({ length: Math.max(ws.typesGoal, types) }, (_, i) => `<span class="cone ${i < types ? 'on' : ''}">${threadCone(PAL[i % PAL.length], i < types)}</span>`).join('')}</div>${stepper('workshops.typesLive', types, { compact: true, label: 'workshop types live' })}</div></div>
+    <div class="tile" style="margin-bottom:12px"><div class="row between"><b>🧵 Workshop types live</b><span class="chip ${liveN >= ws.types.length ? 'mint' : 'marigold'}">${liveN} / ${ws.types.length}</span></div>
+      <div class="ws-types">${ws.types.map((id, i) => `<button type="button" class="ws-type ${live[id] ? 'on' : ''}" data-ws-type="${id}" aria-pressed="${!!live[id]}" ${S.editing ? '' : 'disabled'}><span class="cone">${threadCone(PAL[i % PAL.length], !!live[id])}</span><span>${esc(ws.options[id])}</span><b>${live[id] ? 'live' : 'not yet'}</b></button>`).join('')}</div>
+      ${!liveN && oldCount ? `<div class="small muted" style="font-weight:700;margin-top:6px">You'd marked ${oldCount} types live before this update. ${S.editing ? 'Tap the ones that are live.' : 'Unlock 🔒 and tap the ones that are live.'}</div>` : ''}
+      ${S.editing && liveN ? '<div class="small muted" style="font-weight:700;margin-top:6px">Tap a type to switch it live / not yet.</div>' : ''}</div>
     <div class="weekends">${cards}</div>
   </section>`;
 }
@@ -505,7 +495,7 @@ function blogsCard() {
   const s = S.sum;
   return `<section class="card q-blogs" aria-labelledby="blH">
     <div class="card-head"><span class="quest-num qbtn" style="--c:var(--lilac)">5</span><div class="grow"><h2 id="blH">SEO blogs</h2>
-      <div class="quest-sub">2 a week from 7 Dec · ${s.blogPosts} written · +${CONFIG.xp.blog} XP each</div></div></div>
+      <div class="quest-sub">2 a week from 21 Dec · ${s.blogPosts} written · +${CONFIG.xp.blog} XP each</div></div></div>
     ${spoolRow('blogs', s.blogs)}
   </section>`;
 }
@@ -570,7 +560,6 @@ function render() {
   const s = S.sum;
   $('#app').innerHTML = [
     `<div class="edit-strip">${icon(svgIcon(punchNeedle(0, 0, .5, 30)), 20)} Edit mode: every stitch saves to the cloud instantly</div>`,
-    s.checkpoint ? `<div class="banner" role="alert">${icon(scissors(34), 34)}<span>${esc(s.checkpoint)}</span></div>` : '',
     todayCard(), pathCard(), ladderCard(), cutLine(), kitsCard(), workshopsCard(), humanCard(), corpCard(), blogsCard(), restCard(), cutLine(180), milestonesCard(),
   ].join('');
   document.querySelectorAll('[data-spools]').forEach((el) => {
@@ -756,7 +745,6 @@ function celebrate(a, b, ev, fx) {
   for (const r of b.runs) {
     const old = a.runs.find((o) => o.id === r.id);
     if (old.sales < r.goal && r.sales >= r.goal) { rainbowPop(); confetti(innerWidth / 2, innerHeight / 3, 200, 1.5); toast(`🌈 ${r.name} hit ${r.goal}!`); }
-    else if (old.sales < r.stretch && r.sales >= r.stretch) { confetti(innerWidth / 2, innerHeight / 3, 200, 1.5); toast(`⭐ ${r.name} hit the stretch goal!`); }
   }
 }
 
@@ -790,16 +778,15 @@ function askPass() {
 function lock() { S.editing = false; S.pass = null; store.set('sw_pass', null); render(); }
 
 function stoneSheet(day) {
-  const t = today(), i = challengeDays().indexOf(day), ph = phaseFor(day);
+  const t = today(), i = challengeDays().indexOf(day);
   const ms = S.data.milestones.filter((m) => m.date === day);
   const run = S.sum.runs.find((r) => day >= r.start && day <= r.end);
   const slot = S.data.workshops.slots[day];
   openSheet(`<h3>Day ${i + 1} · ${dayName(day)}</h3>
-    <div class="row">${ph ? `<span class="chip ${ph.color}">Phase ${CONFIG.phases.indexOf(ph) + 1}: ${esc(ph.name)}</span>` : '<span class="chip sky">Between phases</span>'}
-      <span class="chip">${day < t ? 'stitched ✓' : day === t ? 'today 🪡' : `in ${diffDays(day, t)} days`}</span></div>
-    ${run ? `<div class="tile"><b>🧶 ${esc(run.name)} running</b><span class="small muted" style="font-weight:700">Day ${diffDays(day, run.start) + 1} of ${run.total} · pace pin ${paceTarget(run, day)} sales by end of day</span></div>` : ''}
+    <div class="row"><span class="chip">${day < t ? 'stitched ✓' : day === t ? 'today 🪡' : `in ${diffDays(day, t)} days`}</span></div>
+    ${run ? `<div class="tile"><b>🧶 ${esc(run.name)} running</b><span class="small muted" style="font-weight:700">Day ${diffDays(day, run.start) + 1} of ${run.total} · pace pin ${paceTarget(run, day)} orders by end of day</span></div>` : ''}
     ${restTile(day)}
-    ${slot ? `<div class="tile"><b>🪡 Workshop</b><span class="small muted" style="font-weight:700">${slot.headcount || 0} / ${CONFIG.workshops.seatsPerTable} seats · ${slot.status}</span></div>` : ''}
+    ${slot ? `<div class="tile"><b>🪡 Workshop${slot.workshop && CONFIG.workshops.options[slot.workshop] ? `: ${esc(CONFIG.workshops.options[slot.workshop])}` : ''}</b><span class="small muted" style="font-weight:700">${slot.headcount || 0} / ${CONFIG.workshops.seatsPerTable} seats · ${slot.status}</span></div>` : ''}
     ${ms.length ? `<div class="section-title">Goals due this week</div><div class="ms-list">${ms.map((m) => msRow(m, t)).join('')}</div>` : ''}`);
 }
 function msSheet(m) {
@@ -863,6 +850,11 @@ document.addEventListener('click', (e) => {
   if (ds.msDel) {
     const m = S.data.milestones.find((x) => x.id === ds.msDel);
     if (m && confirm(`Delete "${m.title}"?`)) send([{ op: 'milestone_delete', id: m.id }], e);
+    return;
+  }
+  if (ds.wsType) {
+    if (!S.editing) return;
+    send([{ op: 'set', path: `workshops.live.${ds.wsType}`, value: !S.data.workshops.live?.[ds.wsType] }], e);
     return;
   }
   if (ds.restPlan || ds.restReset) {

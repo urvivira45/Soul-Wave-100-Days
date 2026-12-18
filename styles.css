@@ -472,3 +472,15 @@ body { overflow-wrap: break-word; }
 .wk-title { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; border-top: 1.5px dashed var(--line); padding-top: 10px; }
 .wk-title.now { color: var(--ink); }
 .wk-title .wk-count { margin-left: auto; font-family: var(--font-b); font-size: .78rem; font-weight: 800; color: var(--muted); }
+
+/* workshop types by name, and the workshop picked per slot */
+.ws-types { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px; margin-top: 8px; }
+.ws-type { display: flex; align-items: center; gap: 6px; text-align: left; border: 2px dashed var(--line); background: var(--card); border-radius: 12px; padding: 4px 8px; font-weight: 700; font-size: .8rem; color: var(--ink); min-width: 0; }
+.ws-type span:nth-child(2) { flex: 1; min-width: 0; }
+.ws-type b { font-size: .68rem; color: var(--muted); }
+.ws-type.on { border-style: solid; border-color: var(--mint); background: var(--mint-s, var(--card2)); }
+.ws-type.on b { color: var(--teal); }
+.ws-type:disabled { cursor: default; opacity: 1; }
+.ws-type .cone svg { width: 22px; height: 26px; display: block; }
+.ws-name { font-weight: 800; font-size: .74rem; margin-top: 4px; line-height: 1.2; }
+.ws-type .cone { width: 22px; flex: none; }

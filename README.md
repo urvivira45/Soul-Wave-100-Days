@@ -17,8 +17,8 @@ Total cost: **₹0**. Supabase, GitHub and Vercel all have free plans.
 |---|---|
 | `index.html`, `styles.css`, `app.js` | The website you see |
 | `art.js` | The craft drawings: buttons, hoops, punch needle, yarn, spools, scissors, butterflies, flowers |
-| `config.js` | **Your challenge**: dates, phases, goals, milestones, XP, levels |
-| `lib/logic.js` | Maths shared by the site and the API (XP, CAC, pace, levels) |
+| `config.js` | **Your challenge**: dates, goals, weekly goals, workshops, XP, levels |
+| `lib/logic.js` | Maths shared by the site and the API (XP, pace, levels) |
 | `lib/store.js` | Saves to and reads from Supabase |
 | `api/state.js` | Public read: `GET /api/state` |
 | `api/update.js` | Passcode-protected save, used by the site **and** your agents |
@@ -90,7 +90,7 @@ Keep a notes app open. You'll copy 3 things into it: a **Project URL**, a **Secr
 3. Every tap saves to the cloud straight away (you'll see "Saved ☁️"). Your phone remembers the passcode, so you only unlock once per device.
 4. Share the link with anyone. They can look but can't edit.
 
-**Check it really saves:** add a sale, close the tab, open the link on another device. The sale is still there.
+**Check it really saves:** add an order, close the tab, open the link on another device. The order is still there.
 
 ---
 
@@ -105,7 +105,7 @@ Environment variables only apply after a redeploy: Vercel → your project → *
 
 **How do I change dates, goals, milestones or XP?** Weekly goals can be added, edited, moved to another week and deleted in the app (edit mode). Rest days can be moved by tapping a day on the stitch path. Everything else lives in `config.js`:
 1. Open `config.js` in any text editor (TextEdit works; VS Code is nicer) and change the values.
-2. In GitHub Desktop, write a short summary (e.g. "Set Run 2 budget") → **Commit to main** → **Push origin**.
+2. In GitHub Desktop, write a short summary (e.g. "Change Run 2 dates") → **Commit to main** → **Push origin**.
 3. Vercel redeploys automatically in under a minute.
 
 **Let Claude / my agents update it:** see [AGENT_API.md](AGENT_API.md).
@@ -115,7 +115,7 @@ Environment variables only apply after a redeploy: Vercel → your project → *
 ## Make one for someone else
 
 - **Easiest:** they paste [`PROMPT.md`](PROMPT.md) into Claude with their own details. The site has a **✨ Make a tracker like this** button that shows it with a Copy button.
-- **Fastest, reusing this code:** copy the whole folder, edit `config.js` (brand, dates, phases, goals, slots, milestones, XP). If their quests are different (e.g. not "Workshops" or "LinkedIn"), the quest card titles live in `app.js` (`kitsCard`, `workshopsCard`, `humanCard`, `corpCard`, `blogsCard`). Then do Steps 1–3 with **their own** Supabase project and passcode.
+- **Fastest, reusing this code:** copy the whole folder, edit `config.js` (brand, dates, goals, slots, weekly goals, XP). If their quests are different (e.g. not "Workshops" or "LinkedIn"), the quest card titles live in `app.js` (`kitsCard`, `workshopsCard`, `humanCard`, `corpCard`, `blogsCard`). Then do Steps 1–3 with **their own** Supabase project and passcode.
 
 ---
 

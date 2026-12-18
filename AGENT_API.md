@@ -15,23 +15,23 @@ Every change is saved in the database right away and shows on the website.
 
 ## Two easy kinds of update
 
-- **`add`**: adds to what's already there (use a negative number to take away). Best for sales, spend and posts.
+- **`add`**: adds to what's already there (use a negative number to take away). Best for orders and posts.
 - **`set`**: replaces the number. Best for follower counts or fixing a mistake.
 
-### Add 5 kit sales and ₹2,400 ad spend to Run 1
+### Add 5 kit orders to Run 1
 ```bash
 curl -X POST https://YOUR-SITE.vercel.app/api/update \
   -H "Authorization: Bearer YOUR_PASSCODE" \
   -H "Content-Type: application/json" \
-  -d '{"add": {"kits.runs.run1.sales": 5, "kits.runs.run1.spend": 2400}}'
+  -d '{"add": {"kits.runs.run1.sales": 5}}'
 ```
 
-### Set the exact totals (if your agent reads totals from Razorpay / Meta)
+### Set the exact total (if your agent reads it from Razorpay)
 ```bash
 curl -X POST https://YOUR-SITE.vercel.app/api/update \
   -H "Authorization: Bearer YOUR_PASSCODE" \
   -H "Content-Type: application/json" \
-  -d '{"set": {"kits.runs.run1.sales": 132, "kits.runs.run1.spend": 41250}}'
+  -d '{"set": {"kits.runs.run1.sales": 42}}'
 ```
 
 ### Set followers
@@ -48,12 +48,11 @@ You can also write real dates like `2026-12-14` (weeks always start on a Monday)
 
 | Path | Meaning |
 |---|---|
-| `kits.runs.run1.sales` / `kits.runs.run2.sales` | Kit sales for the run |
-| `kits.runs.run1.spend` / `kits.runs.run2.spend` | Ad spend in ₹, incl. GST |
-| `kits.runs.run2.budget` | Run budget in ₹ |
+| `kits.runs.run1.sales` / `kits.runs.run2.sales` | **Orders** for the run (the path says `sales`, but it counts orders, not kits). Run 1: 8 Dec–8 Jan, goal 100. Run 2: 12–31 Jan, goal 200 |
 | `workshops.slots.2027-01-16.headcount` | Seats sold for that workshop date |
 | `workshops.slots.2027-01-16.status` | `open`, `maybe`, `corporate` or `cancelled` (use `set`) |
-| `workshops.typesLive` | Number of workshop types live |
+| `workshops.slots.2027-01-16.workshop` | Which workshop runs in that slot (use `set`). January: `pn-tote`, `cs-diary`. February: `beaded-tapestry`, `rope-art`, `beaded-coaster`, `cs-diary`, `punch-needle` |
+| `workshops.live.pn-tote` | A workshop type is live (`true` / `false`, use `set`). Types: `pn-tote` (Punch Needle tote bag), `cs-diary` (Cross stitch diary), `beaded-tapestry`, `rope-art`, `beaded-coaster` |
 | `human.followers` | Human account followers |
 | `human.posts.@week` | Human account posts this week |
 | `linkedin.posts.@week` | LinkedIn posts this week |
@@ -82,10 +81,10 @@ Goal ids (`w1a`, `w2c`, `u3`, …) are listed in `GET /api/state` under `data.mi
 ## What comes back
 
 ```json
-{ "ok": true, "summary": { "xp": 1240, "levelName": "Steady Hands", "kitSales": 87, "runs": [ { "id": "run1", "sales": 87, "expected": 70, "pace": "on", "cac": 342.5, "band": { "label": "Green, scale" }, "onPace": true } ] } }
+{ "ok": true, "summary": { "xp": 1240, "levelName": "Steady Hands", "kitSales": 87, "runs": [ { "id": "run1", "orders": 42, "goal": 100, "expected": 40, "pace": "on", "perDay": 3, "daysLeft": 20, "onPace": true } ] } }
 ```
 
-`expected` is the pace pin (Run 1 follows the weekly ramp: 20 by 9 Dec, 70 by 16 Dec, 155 by 23 Dec, 200 by 29 Dec).
+`expected` is the pace pin (a straight line from the run's start to its goal on its end date). `perDay` is the orders needed per day, including today, to hit the goal.
 `pace` is `on`, `warming` (short, but before day 3 of the run) or `behind`.
 
 Errors come back as `{ "error": "..." }`: 401 means wrong passcode, 400 means the request needs fixing.
@@ -94,9 +93,9 @@ Errors come back as `{ "error": "..." }`: 401 means wrong passcode, 400 means th
 
 ## A ready instruction to give Claude
 
-> Every evening, get today's Soul Wave kit orders from Razorpay and today's Meta ad spend (incl. GST).
+> Every evening, get today's Soul Wave kit orders from Razorpay.
 > Then POST to `https://YOUR-SITE.vercel.app/api/update` with header `Authorization: Bearer <passcode>` and body
-> `{"add": {"kits.runs.run1.sales": <orders today>, "kits.runs.run1.spend": <spend today>}}`
-> (use `run2` from 2 Jan 2027). Read the reply and tell me the new CAC, its band, and whether we're on pace.
+> `{"add": {"kits.runs.run1.sales": <orders today>}}`
+> (use `run2` from 12 Jan 2027). Read the reply and tell me the total orders, whether we're on pace, and how many orders a day we need.
 
 Keep the passcode out of shared documents. If it ever leaks, change `EDIT_PASSCODE` in Vercel and redeploy.
